@@ -1,0 +1,20 @@
+# Copy to ~/.config/polkit-agentd/config.toml and adjust paths.
+
+[agent]
+retry_interval_secs = 30
+max_attempts = 3
+object_path = "/org/polkit/Agent"
+
+[ui]
+# polkit-nvim-ui must be on PATH, or use an absolute path here.
+command = ["footclient", "--app-id=polkit-nvim", "polkit-nvim-ui"]
+connect_timeout_secs = 10
+close_grace_secs = 3
+
+[helper]
+# Defaults: /run/polkit/agent-helper.socket, then common setuid helper paths.
+# socket = "/run/polkit/agent-helper.socket"
+# path = "/usr/lib/polkit-1/polkit-agent-helper-1"
+
+[log]
+level = "info"
