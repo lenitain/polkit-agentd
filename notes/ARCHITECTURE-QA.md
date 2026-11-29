@@ -112,7 +112,6 @@ alone has no way to ask the user for a password.
 | Setup | Complete? |
 | --- | --- |
 | `polkit-agentd` only | no; requests have no UI and fail |
-| `polkit-agentd` + `polkit-agentd-ui-cli` | yes; terminal UI |
 | `polkit-agentd` + `polkit.nvim` | yes; nvim UI |
 | `polkit-agentd` + quickshell/DMS frontend | yes; another UI |
 | `polkit-agentd` with a built-in TUI | yes; UI embedded in the daemon |
@@ -123,9 +122,9 @@ the daemon repository or passed as an inline `-c` Lua script. Merging
 repositories removes a repository boundary, not the UI implementation.
 
 The two-project split is the greetd model: a stable backend protocol with
-multiple frontends. `polkit.nvim` is one frontend, `polkit-agentd-ui-cli` is a
-reference frontend, and quickshell/DMS can implement the same protocol. The
-backend can be used without any nvim-specific code.
+multiple frontends. `polkit.nvim` is one frontend, and quickshell/DMS can
+implement the same protocol. The backend can be used without any nvim-specific
+code.
 
 The name used in this discussion was sometimes `polkit-authd`. The implemented
 binary is `polkit-agentd`; it is the same per-session authentication agent role,

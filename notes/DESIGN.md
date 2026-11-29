@@ -84,7 +84,7 @@ The protocol is documented in `docs/protocol.md`.
 
 Reasons:
 
-- JSON is easy for nvim (`vim.json`), quickshell, DMS and a reference CLI.
+- JSON is easy for nvim (`vim.json`), quickshell and DMS.
 - Base64 is needed because JSON cannot carry arbitrary bytes; it is encoding,
   not protection.
 - The daemon owns the cookie, PAM state, retries and cancellation. A frontend
@@ -201,7 +201,6 @@ polkit-agentd/
     proc.rs        /proc enrichment
     log.rs         small leveled logger
     error.rs       errors and custom D-Bus errors
-    bin/ui-cli.rs  reference terminal frontend
   docs/protocol.md
   systemd/polkit-agentd.service
   contrib/niri.kdl

@@ -41,15 +41,13 @@ and supports the 3-attempt retry and cancellation semantics of `polkit-gnome`.
   helper binary.
 - Rust 1.85 or newer to build.
 - A UI frontend. [`polkit.nvim`](https://github.com/lenitain/polkit.nvim) is the
-  reference frontend; the bundled `polkit-agentd-ui-cli` is a terminal
-  reference for development.
+  reference frontend.
 
 ## Build and install
 
 ```sh
 cargo build --release
 install -Dm755 target/release/polkit-agentd ~/.local/bin/polkit-agentd
-install -Dm755 target/release/polkit-agentd-ui-cli ~/.local/bin/polkit-agentd-ui-cli
 ```
 
 Or:

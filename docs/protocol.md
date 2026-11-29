@@ -197,9 +197,3 @@ incrementing `attempt`.
 - The UI socket is user-only and peer-uid checked.
 - The daemon runs as the session user. The PAM helper, not the daemon, performs
   the privileged verification.
-
-## Reference frontend
-
-`polkit-agentd-ui-cli` in this repository implements this protocol for a
-terminal. It exists for development and as a small reference for other
-frontends. It is not intended to run as the session's UI in normal use.
