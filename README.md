@@ -24,7 +24,7 @@ pkexec / systemctl / udisks
 ```
 
 The UI protocol is documented in [`docs/protocol.md`](docs/protocol.md). The
-design decisions and the split from `polkit.nvim` are in
+design decisions and the backend/frontend split are in
 [`notes/DESIGN.md`](notes/DESIGN.md).
 
 ## Status
@@ -40,8 +40,8 @@ and supports the 3-attempt retry and cancellation semantics of `polkit-gnome`.
 - `polkit-agent-helper-1` via `/run/polkit/agent-helper.socket` or a setuid
   helper binary.
 - Rust 1.85 or newer to build.
-- A UI frontend. [`polkit.nvim`](https://github.com/lenitain/polkit.nvim) is the
-  reference frontend.
+- A UI frontend that implements the protocol in
+  [`docs/protocol.md`](docs/protocol.md).
 
 ## Build and install
 
@@ -58,33 +58,29 @@ cargo install --path .
 
 ## Replacing the current agent
 
-Only one authentication agent can own a session. Stop the existing agent and
-remove its startup entry. For a niri session, the relevant line is usually:
+Only one authentication agent can own a session.
 
-```kdl
-// ~/.config/niri/startup.kdl
-spawn-at-startup "/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1"
-```
+1. Stop the process or session service that provides the current agent.
+2. Remove its startup entry.
+3. Put this command in the session startup mechanism instead:
 
-Replace it with:
+   ```sh
+   polkit-agentd
+   ```
 
-```kdl
-spawn-at-startup "polkit-agentd"
-```
-
-A ready-to-copy snippet is in [`contrib/niri.kdl`](contrib/niri.kdl). The daemon
-must run as the session user and inside the session scope; starting it from
-`niri`'s `spawn-at-startup` is the supported default. A systemd user unit is
-provided in [`systemd/polkit-agentd.service`](systemd/polkit-agentd.service),
-but a user service may not be in the logind session scope. If the daemon cannot
-find a session, pass `--session-id` or start it from the compositor.
+The daemon must run as the session user and inside the logind session, so that
+`polkitd` accepts the `unix-session` subject. A systemd user unit is provided in
+[`systemd/polkit-agentd.service`](systemd/polkit-agentd.service), but a user
+service may not be in the logind session scope. If the daemon cannot find a
+session, pass `--session-id` or start it from the session startup mechanism.
 
 `polkit-gnome` is not killed automatically. Losing the only agent would leave
 graphical applications unable to ask for privileges, so the swap is explicit.
 
 ## Configure the UI
 
-The default UI command is `polkit-nvim-ui` from `PATH`. A complete config is in [`config.example.toml`](config.example.toml), and the
+`ui.command` is the program and arguments the daemon starts for each request. A
+complete config is in [`config.example.toml`](config.example.toml), and the
 short version is:
 
 ```toml
@@ -95,7 +91,7 @@ max_attempts = 3
 object_path = "/org/polkit/Agent"
 
 [ui]
-command = ["footclient", "--app-id=polkit-nvim", "polkit-nvim-ui"]
+command = ["<ui-command>"]
 connect_timeout_secs = 10
 close_grace_secs = 3
 
@@ -107,21 +103,22 @@ close_grace_secs = 3
 level = "info"
 ```
 
-The daemon starts `ui.command` for each request and passes the socket path in
-`POLKIT_AGENTD_SOCKET`. No cookie or password is passed through argv or the
-environment.
+The command must start the frontend where it can show a window. The daemon
+passes the socket path in `POLKIT_AGENTD_SOCKET`; the UI process must inherit
+that variable. A terminal client that starts its shells from a long-running
+server uses the server's environment by default; enable the client's option for
+passing its own environment to the terminal.
 
-For `footclient`, `--app-id=polkit-nvim` makes the window match a niri rule such
-as:
+The built-in default is `polkit-nvim-ui` from `PATH`, the launcher of the
+reference frontend [`polkit.nvim`](https://github.com/lenitain/polkit.nvim).
+It runs Neovim and needs a terminal, so the command is usually a terminal
+wrapper such as `["<terminal>", "polkit-nvim-ui"]`. Any frontend that
+implements [`docs/protocol.md`](docs/protocol.md) can be used instead.
 
-```kdl
-window-rule {
-    match app-id=r#"^polkit[\w-]*$"#
-    open-floating true
-    open-maximized-to-edges false
-    default-column-width {}
-}
-```
+No cookie or password is passed through argv or the environment.
+
+Window placement is a compositor or terminal setting; the daemon does not
+require a particular window rule.
 
 ## CLI
 
@@ -197,8 +194,8 @@ user's password and is not automated.
 - Changing identity after the first prompt is not implemented.
 - Action descriptions are not fetched; the UI shows `message`, `action_id`,
   `details`, and the caller/subject process chain.
-- A systemd user service may need an explicit session id. The compositor
-  startup path is the supported default.
+- A systemd user service may need an explicit session id. The session startup
+  path is the supported default.
 - The helper spawn fallback depends on a setuid helper installed by the distro.
 
 ## License

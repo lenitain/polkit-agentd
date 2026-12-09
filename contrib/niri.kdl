@@ -1,7 +1,0 @@
-// Replace the existing polkit agent with polkit-agentd.
-//
-// Remove this line (or the equivalent for your agent):
-// spawn-at-startup "/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1"
-//
-// Then add:
-spawn-at-startup "polkit-agentd"

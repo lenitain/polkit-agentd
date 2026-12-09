@@ -6,8 +6,10 @@ max_attempts = 3
 object_path = "/org/polkit/Agent"
 
 [ui]
-# polkit-nvim-ui must be on PATH, or use an absolute path here.
-command = ["footclient", "--app-id=polkit-nvim", "polkit-nvim-ui"]
+# The program and arguments the daemon starts for each request. The UI must
+# inherit POLKIT_AGENTD_SOCKET and be able to show a window.
+# Default: ["polkit-nvim-ui"]
+command = ["<ui-command>"]
 connect_timeout_secs = 10
 close_grace_secs = 3
 
