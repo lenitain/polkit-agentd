@@ -42,7 +42,11 @@ pub struct UiConfig {
 impl Default for UiConfig {
     fn default() -> Self {
         Self {
-            command: vec!["polkit-nvim-ui".to_owned()],
+            command: vec![
+                "nvim".to_owned(),
+                "-c".to_owned(),
+                "lua require('polkit').run()".to_owned(),
+            ],
             connect_timeout_secs: 10,
             close_grace_secs: 3,
         }

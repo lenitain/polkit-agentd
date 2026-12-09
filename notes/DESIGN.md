@@ -93,9 +93,8 @@ Reasons:
 ### UI lifecycle
 
 The daemon starts a UI process for each request. The default command is
-`polkit-nvim-ui`, the launcher of the reference frontend. The launcher starts
-nvim with the user's configuration, prepends the frontend repository to
-`runtimepath`, and calls `require("polkit").run()`. The configured command is
+`nvim -c 'lua require("polkit").run()'`, which loads the reference frontend
+from the user's Neovim plugin installation. The configured command is
 responsible for giving the UI a window; because the reference frontend runs
 Neovim, that means a terminal or another wrapper. This matches the `git commit`
 editor pattern: the request gets a dedicated nvim window with the relevant
@@ -217,7 +216,6 @@ polkit.nvim/
   lua/polkit/ui/render.lua    scratch buffer rendering
   lua/polkit/ui/protocol.lua  JSON/base64 helpers
   plugin/polkit.lua           :PolkitUI
-  bin/polkit-nvim-ui          launcher used by the daemon
   tests/run.lua
 ```
 

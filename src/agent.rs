@@ -93,7 +93,7 @@ impl AgentHandle {
         let result = if *cancel_rx.borrow() {
             Err(AuthError::cancelled("authentication was cancelled"))
         } else {
-            run_request(&self.inner, &request, cancel_rx).await
+            run_request(&self.inner, &mut request, cancel_rx).await
         };
 
         self.inner.pending.lock().await.remove(&request.cookie);
@@ -118,7 +118,7 @@ impl AgentHandle {
 
 async fn run_request(
     inner: &Inner,
-    request: &BeginRequest,
+    request: &mut BeginRequest,
     mut cancel: watch::Receiver<bool>,
 ) -> std::result::Result<(), AuthError> {
     let mut ui = UiProcess::start(&inner.config.ui, &inner.ui_server)
@@ -141,11 +141,11 @@ async fn run_request(
     let auth_request = DaemonMessage::AuthRequest {
         id: request.id.clone(),
         action: ActionInfo {
-            id: request.action_id.clone(),
-            message: request.message.clone(),
-            icon_name: request.icon_name.clone(),
+            id: std::mem::take(&mut request.action_id),
+            message: std::mem::take(&mut request.message),
+            icon_name: std::mem::take(&mut request.icon_name),
         },
-        details: request.details.clone(),
+        details: std::mem::take(&mut request.details),
         caller,
         subject,
         identities: request.identities.clone(),
@@ -165,6 +165,7 @@ async fn run_request(
             "cannot send auth_request: {err}"
         )));
     }
+    drop(auth_request);
 
     let identity = match wait_for_identity(&mut ui, request, &mut cancel).await {
         Ok(identity) => identity,

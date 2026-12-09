@@ -109,11 +109,24 @@ that variable. A terminal client that starts its shells from a long-running
 server uses the server's environment by default; enable the client's option for
 passing its own environment to the terminal.
 
-The built-in default is `polkit-nvim-ui` from `PATH`, the launcher of the
-reference frontend [`polkit.nvim`](https://github.com/lenitain/polkit.nvim).
-It runs Neovim and needs a terminal, so the command is usually a terminal
-wrapper such as `["<terminal>", "polkit-nvim-ui"]`. Any frontend that
-implements [`docs/protocol.md`](docs/protocol.md) can be used instead.
+The built-in default is `nvim -c 'lua require("polkit").run()'`, the reference
+frontend [`polkit.nvim`](https://github.com/lenitain/polkit.nvim) loaded from
+the user's Neovim plugin installation. It needs a terminal, so the command is
+usually a terminal wrapper:
+
+```toml
+[ui]
+command = [
+  "<terminal>",
+  "nvim",
+  "-c",
+  "lua require('lazy').load({ plugins = { 'polkit.nvim' } }); require('polkit').run()",
+]
+```
+
+Use the absolute path to `nvim` if the daemon's environment does not have it on
+`PATH`. Any frontend that implements [`docs/protocol.md`](docs/protocol.md) can
+be used instead.
 
 No cookie or password is passed through argv or the environment.
 
