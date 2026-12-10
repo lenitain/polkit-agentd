@@ -1,5 +1,22 @@
+# Rust build output (target may be a symlink to a shared build cache)
 /target
-*.log
-.DS_Store
+
+# rustfmt backups
+*.rs.bk
+
+# Python bytecode from the test helpers
 __pycache__/
-*.pyc
+*.py[cod]
+
+# Logs
+*.log
+
+# Editor/IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# macOS metadata
+.DS_Store
