@@ -1,5 +1,9 @@
 # polkit-agentd UI protocol, version 1
 
+This is the wire reference for protocol version 1. The user-facing behavior is
+in [SPEC.md](SPEC.md); the design rationale is in
+[DESIGN.md](DESIGN.md).
+
 `polkit-agentd` owns the polkit authentication agent for one login session. A
 frontend (the UI) renders requests and collects responses. The daemon owns the
 D-Bus registration, the cookie, PAM conversations, retries and cancellation.
@@ -112,8 +116,9 @@ is a non-secret prompt such as a login name.
 `error` is also used between attempts. The request stays open; the next message
 is usually a new `prompt` for the next attempt.
 
-`cancel_request` tells the UI to close because polkitd, the caller or the
-daemon cancelled the request:
+`cancel_request` is reserved for a persistent frontend. The v1 daemon does not
+emit it; every terminal state is reported with `done`. A frontend should still
+accept it and close the request if it arrives.
 
 ```json
 {"type":"cancel_request","id":"7-1","reason":"cancelled"}
@@ -177,15 +182,15 @@ daemon: auth_request
    │       └────────────── retry ─────────┘
    │
    ├── UI: cancel ──────────────▶ daemon: done(cancelled)
-   ├── daemon: cancel_request ──▶ UI closes
+   ├── daemon: CancelAuthentication ─▶ daemon: done(cancelled)
    └── done(success|failure|error) ──▶ UI closes
 ```
 
 A request ID stays the same across retries. `attempt` starts at 1 and increases
-only after a PAM failure. Changing identity is not supported after the first
-prompt in v1; a UI that wants to change identity before the first prompt may
-send another `select_identity`, and the daemon restarts the helper without
-incrementing `attempt`.
+only after a failed attempt. A request selects one identity. The daemon starts
+the helper after `select_identity`; sending another `select_identity` for the
+same request is an unexpected message. Changing identity after the first prompt
+is not supported in v1.
 
 ## Security
 
