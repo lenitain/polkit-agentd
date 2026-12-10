@@ -65,3 +65,4 @@ password. The project is MIT licensed.
   upgrading and removal.
 - [DESIGN.md](docs/DESIGN.md) explains the architecture, the tradeoffs and the
   intended direction.
+- [CHANGELOG.md](docs/CHANGELOG.md) records notable changes.
