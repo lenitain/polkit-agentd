@@ -1,10 +1,9 @@
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 
-use nix::unistd::{Uid, User};
-use zbus::Connection;
-
 use crate::error::{Error, Result};
+use nix::unistd::{Uid, User};
+use zbus::{Connection, OwnedObjectPath, Proxy};
 
 pub fn is_root() -> bool {
     Uid::effective().is_root()
@@ -66,7 +65,7 @@ pub async fn current_session_id(conn: &Connection, override_id: Option<&str>) ->
         return Ok(id);
     }
 
-    let manager = zbus::Proxy::new(
+    let manager = Proxy::new(
         conn,
         "org.freedesktop.login1",
         "/org/freedesktop/login1",
@@ -75,12 +74,12 @@ pub async fn current_session_id(conn: &Connection, override_id: Option<&str>) ->
     .await
     .map_err(|err| Error::Session(format!("logind manager proxy: {err}")))?;
 
-    let path: zbus::zvariant::OwnedObjectPath = manager
+    let path: OwnedObjectPath = manager
         .call("GetSessionByPID", &(std::process::id()))
         .await
         .map_err(|err| Error::Session(format!("GetSessionByPID: {err}")))?;
 
-    let session = zbus::Proxy::new(
+    let session = Proxy::new(
         conn,
         "org.freedesktop.login1",
         path.as_str(),

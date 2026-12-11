@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use tokio::sync::{Mutex, Semaphore, watch};
-use zbus::zvariant::OwnedValue;
+use zbus::OwnedVariant;
 use zeroize::Zeroizing;
 
 use crate::config::Config;
@@ -466,7 +466,7 @@ impl AgentInterface {
         icon_name: String,
         details: HashMap<String, String>,
         cookie: String,
-        identities: Vec<(String, HashMap<String, OwnedValue>)>,
+        identities: Vec<(String, HashMap<String, OwnedVariant>)>,
     ) -> std::result::Result<(), AuthError> {
         let details: BTreeMap<String, String> = details.into_iter().collect();
         let identities = parse_identities(identities)?;
@@ -489,7 +489,7 @@ impl AgentInterface {
 }
 
 fn parse_identities(
-    identities: Vec<(String, HashMap<String, OwnedValue>)>,
+    identities: Vec<(String, HashMap<String, OwnedVariant>)>,
 ) -> std::result::Result<Vec<IdentityInfo>, AuthError> {
     let mut parsed = Vec::new();
     for (kind, details) in identities {

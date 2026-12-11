@@ -16,7 +16,7 @@ unless stated otherwise.
 - A frontend that implements the UI protocol. A GUI frontend is the normal
   choice for a graphical session. The reference frontend is
   [polkit.nvim](https://github.com/lenitain/polkit.nvim).
-- Rust 1.85 or newer when building from source.
+- Rust 1.89 or newer when building from source.
 
 The daemon must not run as root. The PAM helper performs the privileged
 verification; the daemon only coordinates the conversation.

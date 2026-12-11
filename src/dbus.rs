@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use zbus::Connection;
-use zbus::zvariant::Value;
+use zbus::Variant;
 
 use crate::agent::AgentInterface;
 use crate::error::Result;
@@ -11,7 +11,7 @@ pub const POLKIT_AUTHORITY_PATH: &str = "/org/freedesktop/PolicyKit1/Authority";
 pub const POLKIT_AUTHORITY_INTERFACE: &str = "org.freedesktop.PolicyKit1.Authority";
 
 pub async fn system_connection() -> Result<Connection> {
-    let connection = zbus::connection::Builder::system()?.build().await?;
+    let connection = zbus::connection::Builder::system().build().await?;
     Ok(connection)
 }
 
@@ -38,8 +38,8 @@ pub async fn register_agent(
     locale: &str,
     object_path: &str,
 ) -> Result<()> {
-    let mut details: HashMap<&str, Value<'_>> = HashMap::new();
-    details.insert("session-id", Value::from(session_id));
+    let mut details: HashMap<&str, Variant<'_>> = HashMap::new();
+    details.insert("session-id", Variant::from(session_id));
     let subject = ("unix-session", details);
 
     connection
@@ -59,8 +59,8 @@ pub async fn unregister_agent(
     session_id: &str,
     object_path: &str,
 ) -> Result<()> {
-    let mut details: HashMap<&str, Value<'_>> = HashMap::new();
-    details.insert("session-id", Value::from(session_id));
+    let mut details: HashMap<&str, Variant<'_>> = HashMap::new();
+    details.insert("session-id", Variant::from(session_id));
     let subject = ("unix-session", details);
 
     connection
