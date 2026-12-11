@@ -6,10 +6,10 @@ max_attempts = 3
 object_path = "/org/polkit/Agent"
 
 [ui]
-# The program and arguments the daemon starts for each request. The UI must
-# inherit POLKIT_AGENTD_SOCKET and be able to show a window.
+# The program and arguments the daemon starts for each request. ui.command must
+# implement the UI protocol, inherit POLKIT_AGENTD_SOCKET and be able to show a
+# window.
 # Default: ["nvim", "-c", "lua require('polkit').run()"]
-command = ["<ui-command>"]
 connect_timeout_secs = 10
 close_grace_secs = 3
 
@@ -20,3 +20,9 @@ close_grace_secs = 3
 
 [log]
 level = "info"
+
+[security]
+# Lock all process memory with mlockall so passwords are not written to swap.
+# This requires a hard RLIMIT_MEMLOCK large enough for the whole process before
+# the daemon starts; otherwise startup fails. Off by default.
+lock_memory = false

@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `security.lock_memory`, an opt-in `mlockall` mode for systems with a raised
+  hard `RLIMIT_MEMLOCK`.
+
+### Changed
+
+- An explicit `--config` path that does not exist is now an error. A missing
+  default configuration file still uses the built-in defaults.
+- `--log-level` accepts only `error`, `warn`, `info`, `debug` and `trace`. An
+  invalid `log.level` in the configuration file also prevents startup.
+- `--ui-arg` now requires `--ui-command`.
+- Command-line help groups testing and troubleshooting options separately.
+
+### Security
+
+- The base64 response string and the UI protocol line buffer are zeroized after
+  use.
+
 ## [0.1.0] - 2026-12-10
 
 ### Added

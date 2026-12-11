@@ -6,6 +6,8 @@ After=graphical-session.target
 
 [Service]
 Type=simple
+# security.lock_memory needs a raised hard RLIMIT_MEMLOCK in the system user
+# manager; a user unit cannot raise it on its own.
 ExecStart=%h/.local/bin/polkit-agentd
 Restart=on-failure
 RestartSec=2

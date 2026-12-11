@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::net::{UnixListener, UnixStream};
+use zeroize::Zeroizing;
 
 use crate::error::{Error, Result};
 use crate::proc::ProcessInfo;
@@ -96,7 +97,9 @@ pub enum UiMessage {
     },
     Respond {
         id: String,
-        value: String,
+        /// Base64 PAM response. `Zeroizing` clears the encoded secret on drop
+        /// and keeps it out of `Debug` output.
+        value: Zeroizing<String>,
     },
     Cancel {
         id: String,
@@ -147,7 +150,8 @@ impl UiConnection {
     }
 
     pub async fn recv(&mut self) -> Result<Option<UiMessage>> {
-        let mut line = Vec::new();
+        // A line can carry a base64 password, so clear it after parsing.
+        let mut line = Zeroizing::new(Vec::new());
         let read = self.reader.read_until(b'\n', &mut line).await?;
         if read == 0 {
             return Ok(None);
@@ -280,5 +284,18 @@ mod tests {
         let json = serde_json::to_string(&hello).unwrap();
         let parsed: UiMessage = serde_json::from_str(&json).unwrap();
         assert_eq!(parsed, hello);
+    }
+
+    #[test]
+    fn respond_keeps_the_wire_format_and_hides_the_secret_in_debug() {
+        let respond = UiMessage::Respond {
+            id: "1-1".to_owned(),
+            value: Zeroizing::new("aHVudGVyMg==".to_owned()),
+        };
+        let json = serde_json::to_string(&respond).unwrap();
+        assert!(json.contains("\"value\":\"aHVudGVyMg==\""));
+        let parsed: UiMessage = serde_json::from_str(&json).unwrap();
+        assert_eq!(parsed, respond);
+        assert!(!format!("{parsed:?}").contains("aHVudGVyMg=="));
     }
 }

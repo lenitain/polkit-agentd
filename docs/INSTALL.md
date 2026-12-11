@@ -13,9 +13,9 @@ unless stated otherwise.
 - `polkit-agent-helper-1`, normally installed by the distribution's polkit
   package. The daemon prefers `/run/polkit/agent-helper.socket` and falls back
   to the setuid helper binary.
-- A frontend that implements the UI protocol. The reference frontend is
-  [polkit.nvim](https://github.com/lenitain/polkit.nvim); a desktop shell or
-  terminal frontend works too.
+- A frontend that implements the UI protocol. A GUI frontend is the normal
+  choice for a graphical session. The reference frontend is
+  [polkit.nvim](https://github.com/lenitain/polkit.nvim).
 - Rust 1.85 or newer when building from source.
 
 The daemon must not run as root. The PAM helper performs the privileged
@@ -73,31 +73,17 @@ cp config.example.toml ~/.config/polkit-agentd/config.toml
 ```
 
 The important section is `ui.command`. It is the program and arguments the
-daemon starts for each request. The daemon does not allocate a terminal, so a
-terminal editor needs a terminal emulator in the command. For example, with
-`foot` and `polkit.nvim`:
+daemon starts for each request. For a graphical session, set it to a GUI
+frontend that implements the protocol and can open a window. The daemon passes
+the socket path in `POLKIT_AGENTD_SOCKET`; the frontend process must inherit it.
 
-```toml
-[ui]
-command = [
-  "foot",
-  "nvim",
-  "-c",
-  "lua require('polkit').run()",
-]
-connect_timeout_secs = 10
-close_grace_secs = 3
-```
-
-Replace `foot` with the terminal you use and check how that terminal passes a
-command. Some terminals use `-e` before the program; others take the program
+The daemon starts frontends without a terminal, so a terminal frontend such as
+`polkit.nvim` needs a terminal emulator in the command. Check how the terminal
+passes a command; some use `-e` before the program, others take the program
 directly. A terminal server or multiplexer may need an explicit option to pass
-the client environment.
-
-The frontend must inherit `POLKIT_AGENTD_SOCKET`. The daemon sets it on the
-child process. A terminal server that was started before the daemon, or that
-keeps its own environment, will not have the variable; pass the client
-environment or restart the server from the current session.
+the client environment. One started before the daemon will not have
+`POLKIT_AGENTD_SOCKET`; pass the environment or restart it from the current
+session.
 
 If the daemon's environment does not have `nvim` on `PATH`, use the absolute
 path. The same applies to the terminal emulator.
@@ -106,6 +92,31 @@ The main settings and their defaults are in [SPEC.md](SPEC.md);
 `config.example.toml` lists every key. The helper overrides are mainly for
 tests and unusual installations; normal systems use the socket-activated
 helper or the distribution's setuid helper.
+
+### Memory locking
+
+The daemon zeroizes the base64 response and the protocol line buffer. To keep
+passwords out of swap as well, enable memory locking:
+
+```toml
+[security]
+lock_memory = true
+```
+
+The daemon then calls `mlockall(MCL_CURRENT | MCL_FUTURE)` and refuses to start
+if the kernel rejects it. A session user cannot raise the hard
+`RLIMIT_MEMLOCK` from a user unit. Raise it before the session starts, for
+example with a system-level drop-in:
+
+```ini
+# /etc/systemd/system/user@.service.d/limit-memlock.conf
+[Service]
+LimitMEMLOCK=infinity
+```
+
+Run `systemctl daemon-reload` and log out and back in afterwards. Leave the
+option off when the limit cannot be raised; zeroization still applies, but the
+kernel may swap password pages.
 
 ## Start
 
@@ -309,5 +320,8 @@ the user's password.
 | Frontend does not appear                                 | Check `ui.command`, the terminal wrapper, the absolute path to `nvim`, and the daemon log.               |
 | Frontend starts but cannot connect                       | `POLKIT_AGENTD_SOCKET` was not inherited, or the terminal server reused an old environment.              |
 | `no helper socket and no polkit-agent-helper-1 found`    | Install the distribution's polkit package, or set `helper.path`.                                         |
+| `cannot lock process memory`                             | Raise the hard `RLIMIT_MEMLOCK` before the session, or set `security.lock_memory = false`.                |
+| `unknown log level`                                      | Use `error`, `warn`, `info`, `debug` or `trace` in `log.level` or `--log-level`.                         |
+| `cannot read ...: No such file or directory`             | An explicit `--config` path must exist. Remove the option to use the default path and its defaults.      |
 | `pkexec` shows a text prompt                             | polkitd did not reach this agent. Check registration, the session and the current agent.                 |
 | Service starts but has no session                        | Use session startup, or provide `--session-id`. A user service can sit outside the logind session scope. |

@@ -53,6 +53,7 @@ per-request frontend processes. Persistent frontend connections and changing
 identity after the first prompt are reserved for later protocol versions.
 
 The reference frontend is [polkit.nvim](https://github.com/lenitain/polkit.nvim).
+For a graphical session, use a GUI frontend that implements the UI protocol.
 Any frontend that implements the UI protocol can be used instead.
 
 Linux only. A frontend is required; the daemon alone has no way to ask for a

@@ -71,6 +71,7 @@ frontends.
 | JSON Lines over a Unix socket    | Frontends in Neovim, a shell or a small program need no schema compiler; traffic stays local | Custom framing; base64 for secrets                           |
 | One frontend process per request | Dedicated window, no state shared between requests, per-request history isolation            | Process startup for every prompt                             |
 | Socket-activated helper first    | Avoids a setuid helper when the distribution provides the socket                             | The spawn fallback remains for other systems                 |
+| Opt-in `mlockall`                | Keeps passwords out of swap when the system limit permits                                    | Needs a raised hard `RLIMIT_MEMLOCK`; off by default          |
 
 The alternative to the split is to put the whole agent inside one UI, for
 example inside `polkit.nvim`. That makes the session depend on that UI being
@@ -98,7 +99,15 @@ The protocol is versioned. A frontend sends `hello` with the version it
 implements; the daemon rejects a version it does not support. New message types
 can be added without changing existing fields. Secrets are base64 because JSON
 strings cannot carry arbitrary bytes; socket permissions, the peer-uid check
-and zeroization provide the protection.
+and zeroization provide the protection. The base64 response is a
+`Zeroizing<String>` and the protocol line buffer is zeroized on drop.
+
+`security.lock_memory` optionally calls `mlockall(MCL_CURRENT | MCL_FUTURE)`.
+Process-wide locking is off by default because a session user cannot raise the
+hard `RLIMIT_MEMLOCK` from a user unit, and `MCL_FUTURE` with a limit that is
+too small can make later allocations fail. When the hard limit has been raised
+before the session starts, enabling the option keeps password pages out of
+swap.
 
 The helper uses socket activation when available and a spawned helper
 otherwise. An explicit `helper.socket` is used exactly, with no silent
@@ -172,5 +181,6 @@ without importing daemon internals.
 
 The implementation is per-request only, serializes requests, fixes the identity
 after selection and does not fetch action descriptions. The helper spawn
-fallback depends on a setuid helper installed by the distribution. The full
-list is in [SPEC.md](SPEC.md#limits).
+fallback depends on a setuid helper installed by the distribution. Memory
+locking is opt-in; without a raised hard `RLIMIT_MEMLOCK`, password pages may
+be swapped. The full list is in [SPEC.md](SPEC.md#limits).

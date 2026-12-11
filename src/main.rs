@@ -2,11 +2,34 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
 
-use clap::{ArgAction, Parser};
+use clap::{ArgAction, Parser, ValueEnum};
+use nix::sys::mman::{MlockAllFlags, mlockall};
 
 use polkit_agentd::agent::{AgentHandle, AgentInterface};
 use polkit_agentd::config::Config;
+use polkit_agentd::error::Error;
 use polkit_agentd::{dbus, ipc, log, session};
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum LogLevel {
+    Error,
+    Warn,
+    Info,
+    Debug,
+    Trace,
+}
+
+impl From<LogLevel> for log::Level {
+    fn from(level: LogLevel) -> Self {
+        match level {
+            LogLevel::Error => Self::Error,
+            LogLevel::Warn => Self::Warn,
+            LogLevel::Info => Self::Info,
+            LogLevel::Debug => Self::Debug,
+            LogLevel::Trace => Self::Trace,
+        }
+    }
+}
 
 #[derive(Debug, Parser)]
 #[command(version, about = "A pluggable polkit authentication agent daemon")]
@@ -20,27 +43,40 @@ struct Args {
     ui_command: Option<String>,
 
     /// Argument for the UI program. Repeat for multiple arguments.
-    #[arg(long = "ui-arg", value_name = "ARG", action = ArgAction::Append)]
+    #[arg(
+        long = "ui-arg",
+        value_name = "ARG",
+        action = ArgAction::Append,
+        requires = "ui_command"
+    )]
     ui_args: Vec<String>,
 
-    /// Override the helper socket path (mainly for tests).
-    #[arg(long, value_name = "PATH")]
+    /// Override the helper socket path.
+    #[arg(
+        long,
+        value_name = "PATH",
+        help_heading = "Testing and troubleshooting"
+    )]
     helper_socket: Option<PathBuf>,
 
-    /// Override the logind session id (mainly for tests).
-    #[arg(long, value_name = "ID")]
+    /// Override the logind session id.
+    #[arg(long, value_name = "ID", help_heading = "Testing and troubleshooting")]
     session_id: Option<String>,
 
-    /// Export the agent object without registering it with polkitd (tests).
-    #[arg(long)]
+    /// Export the agent object without registering it with polkitd.
+    #[arg(long, help_heading = "Testing and troubleshooting")]
     no_register: bool,
 
-    /// Override log level: error, warn, info, debug, trace.
-    #[arg(long, value_name = "LEVEL")]
-    log_level: Option<String>,
+    /// Override the configured log level.
+    #[arg(long, value_name = "LEVEL", value_enum)]
+    log_level: Option<LogLevel>,
 
     /// Override the agent object path.
-    #[arg(long, value_name = "PATH")]
+    #[arg(
+        long,
+        value_name = "PATH",
+        help_heading = "Testing and troubleshooting"
+    )]
     object_path: Option<String>,
 }
 
@@ -58,9 +94,18 @@ async fn main() -> ExitCode {
 async fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
     let mut config = Config::load(args.config.as_deref())?;
 
-    if let Some(level) = args.log_level {
-        config.log.level = level;
+    let configured_level = config.log_level()?;
+    let level = args.log_level.map(Into::into).unwrap_or(configured_level);
+    log::init(level);
+
+    if session::is_root() {
+        return Err("polkit-agentd must run as the session user, not root".into());
     }
+
+    if config.security.lock_memory {
+        lock_memory()?;
+    }
+
     if let Some(command) = args.ui_command {
         let mut ui = vec![command];
         ui.extend(args.ui_args);
@@ -71,12 +116,6 @@ async fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
     }
     if let Some(object_path) = args.object_path {
         config.agent.object_path = object_path;
-    }
-
-    log::init(&config.log.level);
-
-    if session::is_root() {
-        return Err("polkit-agentd must run as the session user, not root".into());
     }
 
     let connection = dbus::system_connection().await?;
@@ -156,6 +195,17 @@ async fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+fn lock_memory() -> polkit_agentd::error::Result<()> {
+    let flags = MlockAllFlags::MCL_CURRENT | MlockAllFlags::MCL_FUTURE;
+    mlockall(flags).map_err(|err| {
+        Error::Security(format!(
+            "cannot lock process memory: {err}; raise the hard RLIMIT_MEMLOCK before starting polkit-agentd"
+        ))
+    })?;
+    log::info("locked process memory");
+    Ok(())
+}
+
 async fn wait_for_shutdown() {
     let mut terminate = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
         .expect("cannot install SIGTERM handler");
@@ -165,5 +215,25 @@ async fn wait_for_shutdown() {
         _ = terminate.recv() => {}
         _ = interrupt.recv() => {}
         _ = tokio::signal::ctrl_c() => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ui_arg_requires_ui_command() {
+        let error = Args::try_parse_from(["polkit-agentd", "--ui-arg", "x"]).unwrap_err();
+        assert_eq!(
+            error.kind(),
+            clap::error::ErrorKind::MissingRequiredArgument
+        );
+    }
+
+    #[test]
+    fn rejects_unknown_log_level() {
+        let error = Args::try_parse_from(["polkit-agentd", "--log-level", "verbose"]).unwrap_err();
+        assert_eq!(error.kind(), clap::error::ErrorKind::InvalidValue);
     }
 }

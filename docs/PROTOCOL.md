@@ -198,6 +198,7 @@ is not supported in v1.
 - Passwords travel UI → daemon → helper over Unix sockets. They are base64 in
   JSON so arbitrary bytes survive; base64 is encoding, not protection.
 - The daemon zeroizes decoded secret buffers after writing them to the helper.
+  The base64 response string and the protocol line buffer are also zeroized.
 - The daemon never logs passwords, cookies, or `respond` values.
 - The UI socket is user-only and peer-uid checked.
 - The daemon runs as the session user. The PAM helper, not the daemon, performs

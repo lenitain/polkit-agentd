@@ -9,17 +9,26 @@ pub enum Level {
     Trace = 4,
 }
 
+impl std::str::FromStr for Level {
+    type Err = String;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        match value.to_ascii_lowercase().as_str() {
+            "error" => Ok(Self::Error),
+            "warn" | "warning" => Ok(Self::Warn),
+            "info" => Ok(Self::Info),
+            "debug" => Ok(Self::Debug),
+            "trace" => Ok(Self::Trace),
+            _ => Err(format!(
+                "unknown log level {value:?}; expected error, warn, info, debug or trace"
+            )),
+        }
+    }
+}
+
 static LEVEL: AtomicU8 = AtomicU8::new(Level::Info as u8);
 
-pub fn init(level: &str) {
-    let level = match level.to_ascii_lowercase().as_str() {
-        "error" => Level::Error,
-        "warn" | "warning" => Level::Warn,
-        "info" => Level::Info,
-        "debug" => Level::Debug,
-        "trace" => Level::Trace,
-        _ => Level::Info,
-    };
+pub fn init(level: Level) {
     LEVEL.store(level as u8, Ordering::Relaxed);
 }
 
@@ -55,4 +64,20 @@ fn emit(level: Level, message: &str) {
         Level::Trace => "trace",
     };
     eprintln!("polkit-agentd[{tag}]: {message}");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_levels() {
+        assert_eq!("error".parse::<Level>().unwrap(), Level::Error);
+        assert_eq!("warn".parse::<Level>().unwrap(), Level::Warn);
+        assert_eq!("warning".parse::<Level>().unwrap(), Level::Warn);
+        assert_eq!("info".parse::<Level>().unwrap(), Level::Info);
+        assert_eq!("debug".parse::<Level>().unwrap(), Level::Debug);
+        assert_eq!("trace".parse::<Level>().unwrap(), Level::Trace);
+        assert!("verbose".parse::<Level>().is_err());
+    }
 }

@@ -14,8 +14,8 @@ protocol, see [PROTOCOL.md](PROTOCOL.md).
 You need:
 
 - a running `polkit-agentd` in your login session;
-- a frontend that implements the daemon's UI protocol, such as
-  [polkit.nvim](https://github.com/lenitain/polkit.nvim);
+- a frontend that implements the daemon's UI protocol, normally a GUI
+  frontend, or [polkit.nvim](https://github.com/lenitain/polkit.nvim);
 - polkit and its authentication helper installed by the distribution.
 
 The daemon runs as your session user. Do not start it with `sudo`; it refuses
@@ -115,24 +115,37 @@ that prompt as cancelled.
 `--no-register` is for testing the frontend without taking over the session. It
 does not receive real polkit requests.
 
+## Frontends
+
+Set `ui.command` to a program that implements the UI protocol and can show a
+window. The daemon starts it for each request. A graphical frontend is the
+normal choice for a desktop session. A terminal frontend such as
+[polkit.nvim](https://github.com/lenitain/polkit.nvim) needs a terminal emulator
+in the command. The daemon passes the socket path in `POLKIT_AGENTD_SOCKET`; the
+frontend process must inherit it.
+
 ## Configuration
 
 The daemon reads `$XDG_CONFIG_HOME/polkit-agentd/config.toml`, or
 `~/.config/polkit-agentd/config.toml` when `XDG_CONFIG_HOME` is unset. A
-missing file uses the defaults; a file that cannot be parsed prevents startup.
+missing default file uses the defaults. An explicit `--config` path that does
+not exist prevents startup, and so does a file that cannot be parsed or an
+invalid `log.level`.
 
 | Setting | Default | What it changes |
 | --- | --- | --- |
 | `agent.max_attempts` | `3` | how many times you can try before the request fails |
 | `agent.retry_interval_secs` | `30` | how often to retry when another agent owns the session |
-| `ui.command` | `nvim -c 'lua require("polkit").run()'` | the program that shows the prompt |
+| `ui.command` | `nvim -c 'lua require("polkit").run()'` | the program that shows the prompt; use a GUI frontend for a graphical session |
 | `ui.connect_timeout_secs` | `10` | how long to wait for the prompt to connect |
 | `ui.close_grace_secs` | `3` | how long to wait for the prompt to close |
 | `log.level` | `info` | how much detail the daemon logs |
+| `security.lock_memory` | `false` | lock process memory with `mlockall` so passwords are not swapped |
 
-`ui.command` must be able to open a window. A terminal editor usually needs a
-terminal emulator in the command. The daemon passes the socket path to the
-frontend in `POLKIT_AGENTD_SOCKET`; the frontend process must inherit it.
+`ui.command` must start a frontend that can open a window. A terminal editor
+usually needs a terminal emulator in the command. The daemon passes the socket
+path to the frontend in `POLKIT_AGENTD_SOCKET`; the frontend process must
+inherit it.
 
 Advanced settings such as `agent.object_path` and `helper.socket` or
 `helper.path` are for tests and unusual installations. `config.example.toml`
@@ -142,19 +155,20 @@ lists them with their defaults.
 
 | Option | When to use it |
 | --- | --- |
-| `--config <PATH>` | use a different configuration file |
+| `--config <PATH>` | use a different configuration file; the file must exist |
 | `--ui-command <PROGRAM>` | try a different prompt program without editing the config |
-| `--ui-arg <ARG>` | add an argument to `--ui-command`; repeatable |
-| `--log-level <LEVEL>` | get more or less detail in the log |
+| `--ui-arg <ARG>` | add an argument to `--ui-command`; repeatable and requires `--ui-command` |
+| `--log-level <LEVEL>` | set the log level to `error`, `warn`, `info`, `debug` or `trace` |
 | `--session-id <ID>` | when the daemon cannot find your logind session |
 | `--no-register` | test a frontend without registering with polkitd |
 | `--helper-socket <PATH>` | test with a specific helper socket |
 | `--object-path <PATH>` | test or customize the agent object path |
 | `--help`, `--version` | show command-line help or the version |
 
-`--ui-arg` is only used together with `--ui-command`. `--no-register` prevents
-the daemon from receiving real polkit requests; `--helper-socket` and
-`--object-path` change endpoints for tests or custom setups.
+`--ui-arg` requires `--ui-command`. `--no-register` prevents the daemon from
+receiving real polkit requests; `--helper-socket` and `--object-path` change
+endpoints for tests or custom setups. The help groups these testing and
+troubleshooting options separately from the everyday options.
 
 ## Security and privacy
 
@@ -163,6 +177,9 @@ the daemon from receiving real polkit requests; `--helper-socket` and
 - Passwords travel from the frontend to the daemon over a user-only Unix
   socket, then to the PAM helper. Passwords are never written to the daemon
   log, and no password is cached.
+- The base64 response and the protocol line buffer are zeroized after use.
+  `security.lock_memory` additionally locks process memory when the system
+  limit allows it.
 - The frontend cannot call the PAM helper or register with polkitd.
 - The helper performs the privileged credential check. The daemon does not
   gain privileges.
@@ -179,6 +196,8 @@ the daemon from receiving real polkit requests; `--helper-socket` and
   reserved for a later protocol version.
 - The spawned helper fallback requires a setuid helper installed by the
   distribution. The socket-activated helper is preferred.
+- Memory locking is opt-in and needs a raised hard `RLIMIT_MEMLOCK` before the
+  session starts. Without it, passwords can be written to swap.
 
 ## For frontend developers
 

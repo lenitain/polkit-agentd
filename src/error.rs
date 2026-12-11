@@ -16,6 +16,8 @@ pub enum Error {
     Protocol(String),
     #[error("session: {0}")]
     Session(String),
+    #[error("security: {0}")]
+    Security(String),
     #[error("ui: {0}")]
     Ui(String),
 }
