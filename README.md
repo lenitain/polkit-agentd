@@ -45,7 +45,7 @@ program; the daemon contains no frontend-specific code.
 
 ## Status
 
-Version 0.1.0 implements the complete per-request flow: D-Bus registration,
+Version 0.1.1 implements the complete per-request flow: D-Bus registration,
 `unix-session` subjects, the helper line protocol, retries, cancellation and
 per-request frontend processes. Persistent frontend connections and identity
 changes after the first prompt are reserved for later protocol versions.
