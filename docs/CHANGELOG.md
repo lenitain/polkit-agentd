@@ -34,7 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and queues later requests.
 - System bus registration for `unix-session` subjects, re-registration after a
   polkitd restart, and one daemon per user runtime directory.
-- The `polkit-agent-helper-1` conversation for each identity: a new helper
+- A `polkit-agent-helper-1` conversation for each identity: a new helper
   connection per attempt, three attempts by default, and cancellation from the
   user or polkitd.
 - UI protocol version 1: JSON over a user-only Unix socket, one frontend

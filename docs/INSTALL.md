@@ -1,20 +1,19 @@
 # Installing polkit-agentd
 
-This document covers obtaining, installing, starting, configuring, upgrading
-and removing `polkit-agentd`. It also describes the files a distribution
-package should install. Paths in commands are relative to the repository root
-unless stated otherwise.
+This covers installing, starting, configuring, upgrading and removing
+`polkit-agentd`, and the files a distribution package should install. Commands
+run from the repository root unless noted otherwise.
 
 ## Requirements
 
 - Linux with polkit and a system D-Bus.
 - systemd-logind and a login session. The daemon registers a `unix-session`
-  subject, so it must run inside the session, as the session user.
+  subject, so it must run inside the session as the session user.
 - `polkit-agent-helper-1`, normally installed by the distribution's polkit
   package. The daemon prefers `/run/polkit/agent-helper.socket` and falls back
   to the setuid helper binary.
-- A frontend that implements the UI protocol. A GUI frontend is the normal
-  choice for a graphical session. The reference frontend is
+- A frontend that implements the UI protocol. A GUI frontend is normal on a
+  desktop; the reference frontend is
   [polkit.nvim](https://github.com/lenitain/polkit.nvim).
 - Rust 1.89 or newer when building from source.
 
@@ -23,8 +22,8 @@ verification; the daemon only coordinates the conversation.
 
 ## Obtain
 
-This repository does not publish prebuilt binaries, release archives or
-distribution packages. Build from a checkout, or install with Cargo:
+The repository does not publish prebuilt binaries, release archives or
+distribution packages. Build from a checkout with Cargo:
 
 ```sh
 git clone https://github.com/lenitain/polkit-agentd.git
@@ -33,21 +32,14 @@ cargo install --path . --root ~/.local --locked
 ```
 
 `--root ~/.local` puts the binary at `~/.local/bin/polkit-agentd`, which is the
-path used by the included systemd unit. Make sure `~/.local/bin` is on `PATH`
-if you want to run `polkit-agentd` by name.
+path used by the included systemd unit. Put `~/.local/bin` on `PATH` to run
+`polkit-agentd` by name.
 
-Alternatively, build and install manually:
+To build and install manually:
 
 ```sh
 cargo build --release --locked
 install -Dm755 target/release/polkit-agentd ~/.local/bin/polkit-agentd
-```
-
-To install from the Git repository without a checkout:
-
-```sh
-cargo install --git https://github.com/lenitain/polkit-agentd \
-  --root ~/.local --locked
 ```
 
 Verify the binary:
@@ -56,14 +48,14 @@ Verify the binary:
 ~/.local/bin/polkit-agentd --version
 ```
 
-If a distribution package exists, prefer it. The packaging section below lists
-the expected files and the unit change a package needs.
+If your distribution packages the daemon, prefer it; see
+[Distribution packaging](#distribution-packaging).
 
 ## Configure
 
 The daemon reads `$XDG_CONFIG_HOME/polkit-agentd/config.toml`, or
 `~/.config/polkit-agentd/config.toml` when `XDG_CONFIG_HOME` is unset. A missing
-file means built-in defaults.
+file uses built-in defaults.
 
 Start from the example:
 
@@ -72,41 +64,37 @@ mkdir -p ~/.config/polkit-agentd
 cp config.example.toml ~/.config/polkit-agentd/config.toml
 ```
 
-The important section is `ui.command`. It is the program and arguments the
-daemon starts for each request. For a graphical session, set it to a GUI
-frontend that implements the protocol and can open a window. The daemon passes
-the socket path in `POLKIT_AGENTD_SOCKET`; the frontend process must inherit it.
+`ui.command` is the program and arguments started for each request. It must
+implement the UI protocol and open a window; a GUI frontend is the normal choice
+for a desktop session. The daemon starts frontends without a terminal, so a
+terminal frontend such as `polkit.nvim` needs a terminal emulator in the
+command. Check how the terminal passes a command; some use `-e`, others take the
+program directly.
 
-The daemon starts frontends without a terminal, so a terminal frontend such as
-`polkit.nvim` needs a terminal emulator in the command. Check how the terminal
-passes a command; some use `-e` before the program, others take the program
-directly. A terminal server or multiplexer may need an explicit option to pass
-the client environment. One started before the daemon will not have
-`POLKIT_AGENTD_SOCKET`; pass the environment or restart it from the current
-session.
-
-If the daemon's environment does not have `nvim` on `PATH`, use the absolute
-path. The same applies to the terminal emulator.
+The frontend process must inherit `POLKIT_AGENTD_SOCKET`, which the daemon sets.
+A terminal server or multiplexer started before the daemon will not have it;
+pass the environment explicitly or restart it from the current session. If
+`nvim` or the terminal emulator is not on the daemon's `PATH`, use an absolute
+path.
 
 The main settings and their defaults are in [SPEC.md](SPEC.md);
 `config.example.toml` lists every key. The helper overrides are mainly for
-tests and unusual installations; normal systems use the socket-activated
-helper or the distribution's setuid helper.
+tests and unusual installations; normal systems use the socket-activated helper
+or the distribution's setuid helper.
 
 ### Memory locking
 
-The daemon zeroizes the base64 response and the protocol line buffer. To keep
-passwords out of swap as well, enable memory locking:
+To keep passwords out of swap, enable memory locking:
 
 ```toml
 [security]
 lock_memory = true
 ```
 
-The daemon then calls `mlockall(MCL_CURRENT | MCL_FUTURE)` and refuses to start
-if the kernel rejects it. A session user cannot raise the hard
-`RLIMIT_MEMLOCK` from a user unit. Raise it before the session starts, for
-example with a system-level drop-in:
+The daemon calls `mlockall(MCL_CURRENT | MCL_FUTURE)` and refuses to start if
+the kernel rejects it. A session user cannot raise the hard `RLIMIT_MEMLOCK`
+from a user unit, so raise it before the session starts, for example with a
+system-level drop-in:
 
 ```ini
 # /etc/systemd/system/user@.service.d/limit-memlock.conf
@@ -114,9 +102,8 @@ example with a system-level drop-in:
 LimitMEMLOCK=infinity
 ```
 
-Run `systemctl daemon-reload` and log out and back in afterwards. Leave the
-option off when the limit cannot be raised; zeroization still applies, but the
-kernel may swap password pages.
+Run `systemctl daemon-reload` and log out and back in. If the limit cannot be
+raised, leave the option off; the kernel may swap password pages.
 
 ## Start
 
@@ -138,18 +125,15 @@ systemctl --user status polkit-agentd.service
 journalctl --user -u polkit-agentd.service -f
 ```
 
-The unit starts `%h/.local/bin/polkit-agentd`, which matches
-`cargo install --root ~/.local`. If you installed the binary elsewhere, edit
-`ExecStart` or use a drop-in.
+The unit starts `%h/.local/bin/polkit-agentd`, matching the default install; edit
+`ExecStart` or use a drop-in if the binary is elsewhere. It is ordered after
+`graphical-session.target`, which some compositors do not activate; if it starts
+before the session is ready or cannot find a session id, use session startup, or
+pass `--session-id` in `ExecStart`.
 
-The unit is ordered after `graphical-session.target`. Some compositors do not
-activate that target. If the service starts before the session is ready, or
-cannot resolve a session id, use the session startup path instead, or pass
-`--session-id` in `ExecStart`.
-
-A systemd user service may run outside the logind session scope. The daemon
-then falls back to logind `GetSessionByPID`; if that also fails, start it from
-the session's startup mechanism. When in doubt, check:
+A user service can also run outside the logind session scope. The daemon falls
+back to logind `GetSessionByPID`; if that fails too, use session startup. Check
+with:
 
 ```sh
 loginctl session-status
@@ -158,31 +142,25 @@ printf '%s\n' "${XDG_SESSION_ID:-}"
 
 ### Session startup
 
-Starting from the compositor's session startup is the supported default for
-compositors that do not provide a convenient user service. For Hyprland:
+Use session startup for compositors that do not provide a convenient user
+service. For Hyprland:
 
 ```conf
 exec-once = ~/.local/bin/polkit-agentd
 ```
 
-Use the equivalent line in the startup file of another compositor or desktop.
-The process must inherit the session environment and run as the session user.
+Use the equivalent line in another compositor or desktop. The process must
+inherit the session environment and run as the session user.
 
-### First run by hand
-
-To test without installing a service:
-
-```sh
-~/.local/bin/polkit-agentd --log-level debug
-```
-
-The log should report the exported object, the session id and, unless
-`--no-register` was used, registration as the session authentication agent.
+To test without installing a service, run
+`~/.local/bin/polkit-agentd --log-level debug`. The log should report the
+exported object, the session id and, unless `--no-register` was used,
+registration as the session authentication agent.
 
 ## Replace the current agent
 
-Only one authentication agent can own a session. Before starting
-`polkit-agentd`, stop the current agent and remove its startup entry. Examples:
+Only one authentication agent can own a session. Stop the current agent and
+remove its startup entry before starting `polkit-agentd`:
 
 ```sh
 # A systemd user service, if that is how the old agent starts:
@@ -192,17 +170,17 @@ systemctl --user disable --now hyprpolkitagent.service
 pkill polkit-gnome
 ```
 
-The exact service name depends on the distribution and the agent. Check for
-`polkit-gnome`, `hyprpolkitagent`, `pkttyagent` or another agent in the
-session's autostart configuration.
+The exact service name depends on the distribution and the agent. Check the
+session autostart configuration for `polkit-gnome`, `hyprpolkitagent`,
+`pkttyagent` or another agent.
 
-The daemon does not stop the old agent automatically. Removing the only agent
-while `polkit-agentd` is not working leaves graphical applications unable to
-ask for privileges, so the swap is explicit.
+The daemon does not stop the old agent automatically; the swap is explicit
+because removing the only agent while `polkit-agentd` is not working leaves
+graphical applications unable to ask for privileges.
 
-If both agents are running, the daemon logs that another authentication agent
-already owns the session and retries every `agent.retry_interval_secs`. Stop
-the old agent and wait for the retry, or restart the daemon.
+If both agents run, the daemon logs that another authentication agent already
+owns the session and retries every `agent.retry_interval_secs`. Stop the old
+agent and wait for the retry, or restart the daemon.
 
 ## Verify
 
@@ -215,12 +193,10 @@ the old agent and wait for the retry, or restart the daemon.
 
 3. The configured frontend should open. A successful authentication returns
    silently; a cancelled dialog returns a cancellation error.
-4. If a text prompt appears in the terminal instead, polkitd did not reach this
-   agent. Check registration, the session id and whether another agent owns the
-   session.
+4. A text prompt in the terminal means polkitd did not reach this agent. Check
+   registration, the session id and whether another agent owns the session.
 
-The helper and PAM path can also be tested with the repository's private-bus
-end-to-end test; see Development below.
+The private-bus end-to-end test also covers the helper path; see Development.
 
 ## Upgrade
 
@@ -238,8 +214,7 @@ or the session startup process. A running daemon keeps the old binary until it
 is restarted.
 
 There is no database or on-disk state to migrate. The UI socket and lock file
-are recreated at startup. Existing configuration keys keep their meaning within
-protocol version 1.
+are recreated at startup.
 
 ## Uninstall
 
@@ -249,10 +224,9 @@ Stop the daemon before removing files:
 systemctl --user disable --now polkit-agentd.service
 ```
 
-If it was started from the session startup, remove that startup line and stop
-the process.
+If it was started from session startup, remove that line and stop the process.
 
-Restore the previous agent before leaving the session without an agent. Then
+Restore the previous agent first, so the session is not left without one. Then
 remove the package files:
 
 ```sh
@@ -264,32 +238,31 @@ rm -rf ~/.config/polkit-agentd
 rm -rf "${XDG_RUNTIME_DIR:?}/polkit-agentd"
 ```
 
-The runtime directory contains the UI socket and lock file; it is safe to
-remove after the daemon has stopped. If you used a different `--root` or config
-path, remove those paths instead.
+The runtime directory contains the UI socket and lock file; it is safe to remove
+after the daemon has stopped. If you used a different `--root` or config path,
+remove those paths instead.
 
 ## Distribution packaging
 
 A package should install:
 
-| File                      | Suggested location                                 |
-| ------------------------- | -------------------------------------------------- |
-| `polkit-agentd`           | `/usr/bin/polkit-agentd`                           |
-| `polkit-agentd.service`   | `/usr/lib/systemd/user/polkit-agentd.service`      |
-| `config.example.toml`     | `/usr/share/doc/polkit-agentd/config.example.toml` |
-| license and documentation | `/usr/share/doc/polkit-agentd/`                    |
+| File | Suggested location |
+| --- | --- |
+| `polkit-agentd` | `/usr/bin/polkit-agentd` |
+| `polkit-agentd.service` | `/usr/lib/systemd/user/polkit-agentd.service` |
+| `config.example.toml` | `/usr/share/doc/polkit-agentd/config.example.toml` |
+| license and documentation | `/usr/share/doc/polkit-agentd/` |
 
 The in-repository unit uses `%h/.local/bin/polkit-agentd` for a per-user source
 install. A distribution package must change `ExecStart` to
 `/usr/bin/polkit-agentd`, or ship a drop-in that does so.
 
 Runtime dependencies are polkit (including `polkit-agent-helper-1`), D-Bus and
-systemd-logind. The daemon itself runs unprivileged. The helper may be setuid
-or socket-activated; the socket path is preferred when present.
+systemd-logind. The daemon runs unprivileged. The helper may be setuid or
+socket-activated; the socket path is preferred when present.
 
-The package should not enable the user service automatically for every user.
-Enabling it is a per-user session decision, and only one agent can own a
-session.
+Packages should not enable the user service for every user. Enabling it is a
+per-user session decision, and only one agent can own a session.
 
 ## Development
 
@@ -301,9 +274,9 @@ tests/e2e.sh
 ```
 
 `tests/e2e.sh` builds the debug binary and runs it on a private D-Bus session
-with a fake helper and a fake frontend. It covers a successful login, two
-failures followed by success, three failures, and cancellation. It does not
-exercise a real PAM conversation.
+with a fake helper and frontend. It covers a successful login, two failures
+followed by success, three failures, and cancellation. It does not exercise a
+real PAM conversation.
 
 The real PAM path needs a manual check: stop the current agent, start
 `polkit-agentd`, and run `pkexec true` from the graphical session. That requires
@@ -311,17 +284,16 @@ the user's password.
 
 ## Troubleshooting
 
-| Symptom                                                  | Action                                                                                                   |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `another polkit-agentd is already running`               | Stop the other instance for this user. One daemon owns the runtime socket and lock.                      |
-| `another authentication agent already owns this session` | Stop the old agent and remove its startup entry. The daemon retries.                                     |
-| `cannot determine the logind session`                    | Start from the session startup, or pass `--session-id`. Check `loginctl session-status`.                 |
-| `polkit-agentd must run as the session user, not root`   | Run it without `sudo`.                                                                                   |
-| Frontend does not appear                                 | Check `ui.command`, the terminal wrapper, the absolute path to `nvim`, and the daemon log.               |
-| Frontend starts but cannot connect                       | `POLKIT_AGENTD_SOCKET` was not inherited, or the terminal server reused an old environment.              |
-| `no helper socket and no polkit-agent-helper-1 found`    | Install the distribution's polkit package, or set `helper.path`.                                         |
-| `cannot lock process memory`                             | Raise the hard `RLIMIT_MEMLOCK` before the session, or set `security.lock_memory = false`.                |
-| `unknown log level`                                      | Use `error`, `warn`, `info`, `debug` or `trace` in `log.level` or `--log-level`.                         |
-| `cannot read ...: No such file or directory`             | An explicit `--config` path must exist. Remove the option to use the default path and its defaults.      |
-| `pkexec` shows a text prompt                             | polkitd did not reach this agent. Check registration, the session and the current agent.                 |
-| Service starts but has no session                        | Use session startup, or provide `--session-id`. A user service can sit outside the logind session scope. |
+| Symptom | Action |
+| --- | --- |
+| `another polkit-agentd is already running` | Stop the other instance for this user. One daemon owns the runtime socket and lock. |
+| `another authentication agent already owns this session` | Stop the old agent and remove its startup entry. This daemon retries. |
+| `cannot determine the logind session` | Start from session startup, or pass `--session-id`. Check `loginctl session-status`. |
+| `polkit-agentd must run as the session user, not root` | Run it without `sudo`. |
+| Frontend does not appear | Check `ui.command`, the terminal wrapper and the absolute path to `nvim`; run the command by hand to see its error. |
+| Frontend starts but cannot connect | `POLKIT_AGENTD_SOCKET` was not inherited, or the terminal server reused an old environment. |
+| `no helper socket and no polkit-agent-helper-1 found` | Install the distribution's polkit package, or set `helper.path`. |
+| `cannot lock process memory` | Raise the hard `RLIMIT_MEMLOCK` before the session, or set `security.lock_memory = false`. |
+| `unknown log level` | Use `error`, `warn`, `info`, `debug` or `trace` in `log.level` or `--log-level`. |
+| `cannot read ...: No such file or directory` | An explicit `--config` path must exist. Remove the option to use the default path and its defaults. |
+| `pkexec` shows a text prompt | polkitd did not reach this agent. Check registration, the session and the current agent. |
