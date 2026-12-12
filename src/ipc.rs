@@ -193,7 +193,7 @@ impl UiServer {
             .truncate(false)
             .open(&lock_path)?;
         std::fs::set_permissions(&lock_path, std::fs::Permissions::from_mode(0o600))?;
-        rustix::fs::flock(&lock, rustix::fs::FlockOperation::NonBlockingLockExclusive)
+        lock.try_lock()
             .map_err(|_| Error::Ui("another polkit-agentd is already running".to_owned()))?;
 
         // The lock is held; any existing socket is stale.

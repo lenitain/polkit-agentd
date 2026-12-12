@@ -356,7 +356,6 @@ dependencies = [
  "base64",
  "clap",
  "nix",
- "rustix",
  "serde",
  "serde_json",
  "thiserror",
